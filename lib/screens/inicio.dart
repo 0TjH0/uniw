@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../database/db_helper.dart';
 
 // Importamos todas nuestras pantallas
 import 'agregar_gasto.dart';
 import 'historial_gastos.dart';
 import 'configuracion.dart';
+import 'estadisticas.dart'; // <-- Nuevo import
 
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key});
@@ -37,7 +39,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
     // 2. Obtenemos la lista de todos los gastos
     final gastos = await db.obtenerGastos();
 
-    // 3. Sumamos todos los montos iterando la lista
+    // 3. Sumamos todos los montos
     double sumatoria = 0;
     for (var gasto in gastos) {
       sumatoria += gasto.monto;
@@ -54,13 +56,22 @@ class _PantallaInicioState extends State<PantallaInicio> {
 
   // Función para navegar y actualizar los datos al volver
   void _navegarYActualizar(Widget pantallaDestino) async {
-    // Esperamos a que el usuario vuelva de la pantalla destino
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => pantallaDestino),
     );
-    // Al volver, recalculamos los números
+    // Al volver (de agregar, configurar o borrar), recalculamos todo
     _cargarResumenFinanciero();
+  }
+
+  // Función para formatear números (Ej: 15.000)
+  String _formatearMoneda(double monto) {
+    final formato = NumberFormat.currency(
+      locale: 'es_CL',
+      symbol: '\$',
+      decimalDigits: 0,
+    );
+    return formato.format(monto);
   }
 
   @override
@@ -78,14 +89,17 @@ class _PantallaInicioState extends State<PantallaInicio> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // --- TARJETA DE RESUMEN FINANCIERO ---
+                  // --- 1. TARJETA: DINERO DISPONIBLE ---
                   Card(
                     elevation: 4,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(20.0),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 24.0,
+                        horizontal: 16.0,
+                      ),
                       child: Column(
                         children: [
                           const Text(
@@ -93,61 +107,102 @@ class _PantallaInicioState extends State<PantallaInicio> {
                             style: TextStyle(fontSize: 16, color: Colors.grey),
                           ),
                           const SizedBox(height: 8),
-                          // Si es negativo, mostramos en rojo
                           Text(
-                            '\$${_disponible.toInt()}',
+                            _formatearMoneda(_disponible),
                             style: TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.bold,
                               color: _disponible < 0 ? Colors.red : Colors.blue,
                             ),
                           ),
-                          const Divider(height: 32, thickness: 1),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Presupuesto',
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                  Text(
-                                    '\$${_presupuesto.toInt()}',
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  const Text(
-                                    'Gastado',
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                  Text(
-                                    '\$${_totalGastado.toInt()}',
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.orange,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
                         ],
                       ),
                     ),
                   ),
+                  const SizedBox(height: 12),
+
+                  // --- 2. FILA: PRESUPUESTO Y GASTADO ---
+                  Row(
+                    children: [
+                      // Tarjeta Presupuesto
+                      Expanded(
+                        child: Card(
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.account_balance_wallet,
+                                  color: Colors.grey,
+                                  size: 28,
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Presupuesto',
+                                  style: TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  _formatearMoneda(_presupuesto),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Tarjeta Gastado
+                      Expanded(
+                        child: Card(
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.shopping_cart,
+                                  color: Colors.orange,
+                                  size: 28,
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Gastado',
+                                  style: TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  _formatearMoneda(_totalGastado),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.orange,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 32),
 
-                  // --- BOTONES DE NAVEGACIÓN PRINCIPALES ---
+                  // --- 3. BOTÓN PRINCIPAL: AGREGAR GASTO ---
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
@@ -164,7 +219,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   ),
                   const SizedBox(height: 16),
 
-                  // --- ACCESOS SECUNDARIOS (Historial y Configuración) ---
+                  // --- 4. FILA: HISTORIAL Y ESTADÍSTICAS ---
                   Row(
                     children: [
                       Expanded(
@@ -184,14 +239,26 @@ class _PantallaInicioState extends State<PantallaInicio> {
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                           ),
-                          icon: const Icon(Icons.settings),
-                          label: const Text('Ajustes'),
-                          onPressed: () => _navegarYActualizar(
-                            const PantallaConfiguracion(),
-                          ),
+                          icon: const Icon(Icons.pie_chart),
+                          label: const Text('Estadísticas'),
+                          onPressed: () =>
+                              _navegarYActualizar(const PantallaEstadisticas()),
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // --- 5. BOTÓN: CONFIGURACIÓN (Ancho completo) ---
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      foregroundColor: Colors.grey[700],
+                    ),
+                    icon: const Icon(Icons.settings),
+                    label: const Text('Configuración'),
+                    onPressed: () =>
+                        _navegarYActualizar(const PantallaConfiguracion()),
                   ),
                 ],
               ),
