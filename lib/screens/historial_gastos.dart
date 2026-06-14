@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart'; // <-- Unificamos el formato de moneda chilena
 import '../database/db_helper.dart';
 import '../models/gasto.dart';
-import 'agregar_gasto.dart'; // Importamos la pantalla de agregar/editar
+import 'agregar_gasto.dart';
 
 class PantallaHistorial extends StatefulWidget {
   const PantallaHistorial({super.key});
@@ -37,7 +38,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context), // Cierra el cuadro
+              onPressed: () => Navigator.pop(context),
               child: const Text(
                 'Cancelar',
                 style: TextStyle(color: Colors.grey),
@@ -49,14 +50,18 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () async {
-                Navigator.pop(context); // Cierra el cuadro primero
+                final navigator = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
+
+                navigator.pop(); // Cierra el cuadro primero
                 await DatabaseHelper().eliminarGasto(id); // Borra de SQLite
+
+                if (!mounted) return;
+
                 _cargarGastos(); // Recarga la lista
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('🗑️ Gasto eliminado')),
-                  );
-                }
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('🗑️ Gasto eliminado')),
+                );
               },
               child: const Text('Eliminar'),
             ),
@@ -68,8 +73,6 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
 
   // Función para ir a la pantalla de edición
   void _navegarAEdicion(Gasto gasto) async {
-    // Esperamos a que la pantalla de edición se cierre.
-    // Si nos devuelve 'true', significa que se guardaron cambios, así que recargamos la lista.
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -78,8 +81,18 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     );
 
     if (resultado == true) {
-      _cargarGastos();
+      _cargarGastos(); // Si hubo cambios al editar, refresca la pantalla
     }
+  }
+
+  // Formateador de moneda regional
+  String _formatearMoneda(double monto) {
+    final formato = NumberFormat.currency(
+      locale: 'es_CL',
+      symbol: '\$',
+      decimalDigits: 0,
+    );
+    return formato.format(monto);
   }
 
   @override
@@ -87,8 +100,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Historial de Gastos'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        // Colores manuales eliminados para usar el ThemeData global de main.dart
       ),
       body: FutureBuilder<List<Gasto>>(
         future: _gastosFuture,
@@ -123,26 +135,26 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
                   ),
                   subtitle: Text('${gasto.fecha} • ${gasto.categoria}'),
                   trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisSize: MainAxisSize
+                        .min, // <-- PROTECCIÓN ACTIVA CONTRA PANTALLA BLANCA
                     children: [
                       Text(
-                        '\$${gasto.monto.toInt()}',
+                        _formatearMoneda(gasto.monto),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // --- BOTONES CONECTADOS ---
+
+                      // --- BOTONES DE ACCIÓN ---
                       IconButton(
                         icon: const Icon(
                           Icons.edit,
                           color: Colors.blue,
                           size: 20,
                         ),
-                        onPressed: () => _navegarAEdicion(
-                          gasto,
-                        ), // Enviamos el gasto completo
+                        onPressed: () => _navegarAEdicion(gasto),
                       ),
                       IconButton(
                         icon: const Icon(
@@ -150,9 +162,7 @@ class _PantallaHistorialState extends State<PantallaHistorial> {
                           color: Colors.red,
                           size: 20,
                         ),
-                        onPressed: () => _confirmarEliminacion(
-                          gasto.id!,
-                        ), // Enviamos el ID para borrar
+                        onPressed: () => _confirmarEliminacion(gasto.id!),
                       ),
                     ],
                   ),

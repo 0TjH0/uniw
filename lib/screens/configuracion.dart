@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // <-- OBLIGATORIO: Para los inputFormatters
 import '../database/db_helper.dart';
 
 class PantallaConfiguracion extends StatefulWidget {
@@ -39,7 +40,7 @@ class _PantallaConfiguracionState extends State<PantallaConfiguracion> {
       await DatabaseHelper().guardarPresupuesto(monto);
 
       if (mounted) {
-        // Quitamos el foco del teclado para que se esconda
+        // Quitamos el foco del teclado para que se esconda suavemente
         FocusScope.of(context).unfocus();
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -62,8 +63,7 @@ class _PantallaConfiguracionState extends State<PantallaConfiguracion> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Configuración'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        // Removidos manualmente el backgroundColor y foregroundColor (DRY aplicado)
       ),
       body: _cargando
           ? const Center(
@@ -81,9 +81,19 @@ class _PantallaConfiguracionState extends State<PantallaConfiguracion> {
                       style: TextStyle(fontSize: 16, color: Colors.black87),
                     ),
                     const SizedBox(height: 24),
+
+                    // --- TEXTFORMFIELD CON FILTRO ANTI-GIGO ---
                     TextFormField(
                       controller: _presupuestoController,
                       keyboardType: TextInputType.number,
+                      // Bloquea los datos basura a nivel físico del hardware/teclado
+                      inputFormatters: [
+                        FilteringTextInputFormatter
+                            .digitsOnly, // Bloquea comas, puntos o letras
+                        LengthLimitingTextInputFormatter(
+                          9,
+                        ), // Límite seguro: 999.999.999
+                      ],
                       decoration: const InputDecoration(
                         labelText: 'Presupuesto Mensual (\$)',
                         border: OutlineInputBorder(),
@@ -96,10 +106,14 @@ class _PantallaConfiguracionState extends State<PantallaConfiguracion> {
                         if (double.tryParse(value) == null) {
                           return 'Solo se permiten números';
                         }
+                        if (double.parse(value) <= 0) {
+                          return 'El presupuesto debe ser mayor a 0';
+                        }
                         return null;
                       },
                     ),
                     const SizedBox(height: 24),
+
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blue,

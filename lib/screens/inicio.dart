@@ -6,7 +6,7 @@ import '../database/db_helper.dart';
 import 'agregar_gasto.dart';
 import 'historial_gastos.dart';
 import 'configuracion.dart';
-import 'estadisticas.dart'; // <-- Nuevo import
+import 'estadisticas.dart';
 
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key});
@@ -39,7 +39,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
     // 2. Obtenemos la lista de todos los gastos
     final gastos = await db.obtenerGastos();
 
-    // 3. Sumamos todos los montos
+    // 3. Sumamos todos los montos iterando la lista
     double sumatoria = 0;
     for (var gasto in gastos) {
       sumatoria += gasto.monto;
@@ -60,11 +60,11 @@ class _PantallaInicioState extends State<PantallaInicio> {
       context,
       MaterialPageRoute(builder: (context) => pantallaDestino),
     );
-    // Al volver (de agregar, configurar o borrar), recalculamos todo
+    // Al volver, recalculamos los números de inmediato
     _cargarResumenFinanciero();
   }
 
-  // Función para formatear números (Ej: 15.000)
+  // Función para formatear números al estilo chileno (Ej: $15.000)
   String _formatearMoneda(double monto) {
     final formato = NumberFormat.currency(
       locale: 'es_CL',
@@ -79,8 +79,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('UniW - Resumen'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+        // Colores removidos: ahora se heredan automáticamente desde main.dart
       ),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
@@ -107,12 +106,22 @@ class _PantallaInicioState extends State<PantallaInicio> {
                             style: TextStyle(fontSize: 16, color: Colors.grey),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            _formatearMoneda(_disponible),
-                            style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                              color: _disponible < 0 ? Colors.red : Colors.blue,
+
+                          // --- BLINDAJE GEOMÉTRICO CONTRA DESBORDAMIENTOS ---
+                          FittedBox(
+                            fit: BoxFit
+                                .scaleDown, // Escala el texto hacia abajo si no cabe en el ancho
+                            child: Text(
+                              _formatearMoneda(_disponible),
+                              maxLines:
+                                  1, // Restringe el comportamiento a una sola línea
+                              style: TextStyle(
+                                fontSize: 36, // Tamaño base ideal
+                                fontWeight: FontWeight.bold,
+                                color: _disponible < 0
+                                    ? Colors.red
+                                    : Colors.blue,
+                              ),
                             ),
                           ),
                         ],
@@ -148,11 +157,18 @@ class _PantallaInicioState extends State<PantallaInicio> {
                                     fontSize: 14,
                                   ),
                                 ),
-                                Text(
-                                  _formatearMoneda(_presupuesto),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                                const SizedBox(height: 4),
+
+                                // Amortiguador visual para el monto del presupuesto
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _formatearMoneda(_presupuesto),
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -161,6 +177,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                         ),
                       ),
                       const SizedBox(width: 12),
+
                       // Tarjeta Gastado
                       Expanded(
                         child: Card(
@@ -185,12 +202,19 @@ class _PantallaInicioState extends State<PantallaInicio> {
                                     fontSize: 14,
                                   ),
                                 ),
-                                Text(
-                                  _formatearMoneda(_totalGastado),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.orange,
+                                const SizedBox(height: 4),
+
+                                // Amortiguador visual para el monto total gastado
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _formatearMoneda(_totalGastado),
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.orange,
+                                    ),
                                   ),
                                 ),
                               ],

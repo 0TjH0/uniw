@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // <-- OBLIGATORIO: Para los inputFormatters
 import '../database/db_helper.dart';
 import '../models/gasto.dart';
 
@@ -83,11 +84,12 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
         }
       }
 
-      if (mounted)
+      if (mounted) {
         Navigator.pop(
           context,
           true,
         ); // Retornamos "true" para avisar que hubo cambios
+      }
     }
   }
 
@@ -102,12 +104,9 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        // El título cambia dinámicamente según si estamos editando o agregando
         title: Text(
           widget.gastoAEditar != null ? 'Editar Gasto' : 'Agregar Gasto',
         ),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -115,24 +114,45 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
           key: _formKey,
           child: ListView(
             children: [
+              // --- TEXTFORMFIELD DEL MONTO CON FILTROS DE SEGURIDAD ---
               TextFormField(
                 controller: _montoController,
                 keyboardType: TextInputType.number,
+                // --- BLINDAJE DE DATOS ACTIVO ---
+                inputFormatters: [
+                  FilteringTextInputFormatter
+                      .digitsOnly, // Impide inyección de letras/puntos/comas
+                  LengthLimitingTextInputFormatter(
+                    8,
+                  ), // Límite para gastos individuales: 99.999.999
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Monto (\$)',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.attach_money),
                 ),
                 validator: (value) {
-                  if (value == null || value.isEmpty) return 'Ingresa un monto';
-                  if (double.tryParse(value) == null)
+                  if (value == null || value.isEmpty) {
+                    return 'Ingresa un monto';
+                  }
+
+                  final numero = double.tryParse(value);
+                  if (numero == null) {
                     return 'Ingresa un número válido';
-                  return null;
+                  }
+
+                  // Validación lógica estricta
+                  if (numero <= 0) {
+                    return 'El monto debe ser mayor a cero';
+                  }
+
+                  return null; // Todo está correcto
                 },
               ),
               const SizedBox(height: 16),
+
               DropdownButtonFormField<String>(
-                value: _categoriaSeleccionada,
+                initialValue: _categoriaSeleccionada,
                 decoration: const InputDecoration(
                   labelText: 'Categoría',
                   border: OutlineInputBorder(),
@@ -148,6 +168,7 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
                     setState(() => _categoriaSeleccionada = nuevoValor!),
               ),
               const SizedBox(height: 16),
+
               TextFormField(
                 controller: _descController,
                 decoration: const InputDecoration(
@@ -160,6 +181,7 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
                     : null,
               ),
               const SizedBox(height: 16),
+
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
@@ -172,6 +194,7 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
                 ),
               ),
               const SizedBox(height: 32),
+
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.blue,
@@ -179,7 +202,6 @@ class _PantallaAgregarGastoState extends State<PantallaAgregarGasto> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 onPressed: _guardarGasto,
-                // El texto del botón también cambia
                 child: Text(
                   widget.gastoAEditar != null
                       ? 'Actualizar Gasto'
